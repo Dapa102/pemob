@@ -3,5 +3,7 @@
 *.pyc
 *.pyo
 .pytest_cache/
+.coverage
 .venv/
 backend/.mypy_cache/
+backups/

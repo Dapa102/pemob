@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  backend:
+    name: Backend (ruff + pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tabungku-cloud/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tabungku-cloud/backend/requirements-dev.txt
+      - name: Pasang dependensi
+        run: pip install -r requirements-dev.txt
+      - name: Ruff
+        run: ruff check .
+      - name: Pytest + cakupan
+        run: pytest --cov=app --cov-report=term-missing --cov-fail-under=85
+
+  mobile:
+    name: Flutter (analyze + test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Pasang dependensi
+        run: flutter pub get
+      - name: Analyzer
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+
+  admin:
+    name: Admin (PHPUnit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tabungku-cloud/admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, intl, zip
+          coverage: none
+      - name: Pasang dependensi
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Salin environment
+        run: cp .env.example .env && php artisan key:generate
+      - name: PHPUnit
+        run: php artisan test
+
+  docker:
+    name: Build image produksi
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API
+        run: docker build --build-arg INSTALL_DEV=false -t tabungku-api-ci tabungku-cloud/backend
+      - name: Build admin
+        run: docker build --build-arg COMPOSER_NO_DEV=1 -t tabungku-admin-ci tabungku-cloud/admin
